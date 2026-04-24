@@ -1,0 +1,6 @@
+2026-04-24 11:15:15,663  INFO  PIPELINE START -> Target: 25000 rows
+2026-04-24 11:15:17,565  INFO  Processed chunk. Total cleaned rows saved: 8948
+2026-04-24 11:15:19,188  INFO  Processed chunk. Total cleaned rows saved: 17763
+2026-04-24 11:15:20,574  INFO  Processed chunk. Total cleaned rows saved: 25000
+2026-04-24 11:15:20,575  INFO  Reached limit of 25000 rows. Stopping.
+2026-04-24 11:15:20,575  INFO  SUCCESS: Saved 25000 cleaned rows to loan_data_25k.csv

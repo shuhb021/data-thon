@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackwell AI | Enterprise Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #050505; --card: rgba(20, 20, 20, 0.95); --accent: #00ff88; --text: #ffffff; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+        .navbar { background: rgba(0,0,0,0.8); padding: 1rem 5%; display: flex; gap: 2rem; border-bottom: 1px solid rgba(0,255,136,0.2); position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px); }
+        .nav-item { cursor: pointer; color: #888; font-weight: 600; transition: 0.3s; }
+        .nav-item.active { color: var(--accent); }
+        .container { padding: 2rem 5%; display: none; animation: fadeIn 0.5s ease-out; }
+        .container.active { display: block; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background: var(--card); border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; padding: 2rem; }
+        .input-group { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.8rem; color: #888; margin-bottom: 0.5rem; }
+        input { width: 100%; padding: 12px; background: #111; border: 1px solid #333; border-radius: 8px; color: white; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; background: var(--accent); color: black; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; margin-top: 1rem; }
+        .result-box { margin-top: 2rem; display: none; }
+        .status-badge { font-size: 2rem; font-weight: 700; margin-bottom: 1rem; }
+        .reason-tag { background: rgba(255,50,50,0.1); color: #ff3232; padding: 10px; border-radius: 8px; margin: 5px 0; font-size: 0.9rem; }
+        .tip-tag { background: rgba(0,255,136,0.1); color: var(--accent); padding: 10px; border-radius: 8px; margin: 5px 0; font-size: 0.9rem; }
+        canvas { max-width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <div style="color: var(--accent); font-weight: 700; margin-right: 2rem;">BLACKWELL AI</div>
+        <div class="nav-item active" onclick="showTab('predictor', this)">AI Predictor</div>
+        <div class="nav-item" onclick="showTab('bias', this)">Fairness Dashboard</div>
+    </div>
+
+    <!-- PREDICTOR TAB -->
+    <div id="predictor" class="container active">
+        <div class="grid">
+            <div class="card">
+                <h2>Application Input</h2>
+                <div class="input-group"><label>Loan Amount ($)</label><input type="number" id="loan_amnt" value="15000"></div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="input-group" style="flex: 1;"><label>Int Rate (%)</label><input type="number" id="int_rate" value="11.5"></div>
+                    <div class="input-group" style="flex: 1;"><label>Installment ($)</label><input type="number" id="installment" value="450"></div>
+                </div>
+                <div class="input-group"><label>Annual Income ($)</label><input type="number" id="annual_inc" value="65000"></div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="input-group" style="flex: 1;"><label>DTI</label><input type="number" id="dti" value="20"></div>
+                    <div class="input-group" style="flex: 1;"><label>FICO Score</label><input type="number" id="fico" value="700"></div>
+                </div>
+                <button onclick="runAI()">Analyze Profile</button>
+            </div>
+
+            <div class="card">
+                <h2>AI Decision Analysis</h2>
+                <div id="result-box" class="result-box">
+                    <div id="status-text" class="status-badge">---</div>
+                    <div id="prob-bar" style="color: #888; margin-bottom: 2rem;">Confidence: 0%</div>
+                    <div id="explanation-sec"></div>
+                </div>
+                <div id="placeholder" style="color: #444; text-align: center; margin-top: 4rem;">Run analysis to see results</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BIAS TAB -->
+    <div id="bias" class="container">
+        <div class="grid">
+            <div class="card">
+                <h2>Approval by Home Ownership</h2>
+                <canvas id="homeChart"></canvas>
+            </div>
+            <div class="card">
+                <h2>Top Performing States</h2>
+                <canvas id="stateChart"></canvas>
+            </div>
+        </div>
+        <div class="card" style="margin-top: 2rem;">
+            <h2>Data Insights</h2>
+            <p id="insight-text" style="color: var(--accent); font-size: 1.2rem;">Analyzing dataset...</p>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tabId, el) {
+            document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            el.classList.add('active');
+            if(tabId === 'bias') loadBiasCharts();
+        }
+
+        async function runAI() {
+            const btn = document.querySelector('button');
+            btn.innerText = "Analyzing 50k Data Points...";
+            const data = {
+                loan_amnt: parseFloat(document.getElementById('loan_amnt').value),
+                int_rate: parseFloat(document.getElementById('int_rate').value),
+                installment: parseFloat(document.getElementById('installment').value),
+                annual_inc: parseFloat(document.getElementById('annual_inc').value),
+                dti: parseFloat(document.getElementById('dti').value),
+                fico_range_high: parseFloat(document.getElementById('fico').value)
+            };
+
+            const response = await fetch('/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const res = await response.json();
+
+            document.getElementById('placeholder').style.display = 'none';
+            document.getElementById('result-box').style.display = 'block';
+            document.getElementById('status-text').innerText = res.status.toUpperCase();
+            document.getElementById('status-text').style.color = res.status === 'Approved' ? '#00ff88' : '#ff3232';
+            document.getElementById('prob-bar').innerText = `Model Confidence: ${res.probability}%`;
+
+            if (res.status === 'Approved') {
+                document.getElementById('explanation-sec').innerHTML = `
+                    <h4 style="color: #00ff88;">💰 Banking Summary</h4>
+                    <div class="tip-tag">Calculated EMI: $${res.emi} / month</div>
+                    <div class="tip-tag">Total Repayment: $${res.total_repayment}</div>
+                    <div class="tip-tag">Total Interest: $${res.total_interest}</div>
+                    <canvas id="repaymentChart" style="margin-top: 1rem;"></canvas>
+                `;
+                const ctx = document.getElementById('repaymentChart').getContext('2d');
+                new Chart(ctx, { type: 'line', data: { labels: res.schedule.map(s => `Month ${s.month}`), datasets: [{ label: 'Principal', data: res.schedule.map(s => s.principal), borderColor: '#00ff88' }, { label: 'Interest', data: res.schedule.map(s => s.interest), borderColor: '#ff3232' }] } });
+            } else {
+                let reasonsHtml = res.reasons.map(r => `<div class="reason-tag">${r}</div>`).join('');
+                document.getElementById('explanation-sec').innerHTML = `<h4 style="color: #ff3232;">🧠 Rejection Analysis</h4>${reasonsHtml}`;
+            }
+            btn.innerText = "Analyze Profile";
+        }
+
+        async function loadBiasCharts() {
+            const response = await fetch('/stats');
+            const res = await response.json();
+            document.getElementById('insight-text').innerText = res.insight;
+
+            new Chart(document.getElementById('homeChart').getContext('2d'), { type: 'bar', data: { labels: res.home_labels, datasets: [{ label: 'Approval Rate %', data: res.home_values, backgroundColor: '#00ff88' }] } });
+            new Chart(document.getElementById('stateChart').getContext('2d'), { type: 'bar', data: { labels: res.state_labels, datasets: [{ label: 'Success Rate %', data: res.state_values, backgroundColor: '#00ccff' }] } });
+        }
+    </script>
+</body>
+</html>
